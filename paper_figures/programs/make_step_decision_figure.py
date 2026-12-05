@@ -110,7 +110,10 @@ def sweep_counts(test, band, i_dev):
 AXES = "--axes" in sys.argv
 # room under rows 1 and 3 for the V1 axis label (inches)
 XL = 0.16 if AXES else 0.0
-YA = 0.72 if AXES else 0.5           # height of the arrow (j) -> (k)
+# (user, 2026-12-05) more air: wider gaps between the columns and a right
+# margin (was 0.30 / 0.08 in)
+GAP = 0.48 if AXES else 0.30
+RIGHT = 0.20 if AXES else 0.08
 
 
 def main():
@@ -198,8 +201,8 @@ def main():
     # (j) what was measured, (k) the result, (l) its dashed square magnified.
     # One column grid for all three rows, so that the panels line up.
     W, top_m = 15.49 / 2.54, 0.34       # top: the step names
-    X0, GX = 0.48, 0.30                    # left margin (axis labels); gap
-    ht = (W - X0 - 0.08 - 2 * GX) / 3      # every panel is ht wide
+    X0, GX = 0.48, GAP                     # left margin (axis labels); gap
+    ht = (W - X0 - RIGHT - 2 * GX) / 3     # every panel is ht wide
     hq = ht                                # row 3 panels are ht x ht
 
     def xcol(k):
@@ -374,11 +377,11 @@ def main():
     # metric is defined only in Sec. 3.5
     # the arrow from what was measured to the result (j)
     from matplotlib.patches import ConnectionPatch
-    fig.add_artist(ConnectionPatch(
-        # (raised in --axes, clear of the V2 label of (k))
-        xyA=(1.0, YA), coordsA=ax_m.transAxes, xyB=(0.0, YA),
-        coordsB=ax_j.transAxes, arrowstyle="-|>", mutation_scale=9, lw=1.2,
-        color=INK, shrinkA=3, shrinkB=3, zorder=9))
+    if not AXES:
+        fig.add_artist(ConnectionPatch(
+            xyA=(1.0, 0.5), coordsA=ax_m.transAxes, xyB=(0.0, 0.5),
+            coordsB=ax_j.transAxes, arrowstyle="-|>", mutation_scale=9,
+            lw=1.2, color=INK, shrinkA=3, shrinkB=3, zorder=9))
     # the operation the arrow stands for is named in the caption
     for ax_ in top3 + [a, ax_m, ax_j, ax_k]:
         frame(ax_)
@@ -387,6 +390,23 @@ def main():
             # of (c): teal along V1 (a row), orange along V2 (a column)
             ax_.set_xlabel("V$_1$", fontsize=6.5, labelpad=1.5)
             ax_.set_ylabel("V$_2$", fontsize=6.5, labelpad=1.5)
+    if AXES:
+        # (user, 2026-12-05) the arrow (j) -> (k) at the middle height of
+        # the panels, centred in the free space between (j) and the V2
+        # label of (k), measured from the drawn label
+        from matplotlib.patches import FancyArrowPatch
+        fig.canvas.draw()
+        inv = fig.transFigure.inverted()
+        lab = ax_j.yaxis.label.get_window_extent().transformed(inv)
+        x_a, x_b = ax_m.get_position().x1, lab.x0
+        y_mid = (ax_m.get_position().y0 + ax_m.get_position().y1) / 2
+        length = 0.20 / W                  # inches -> figure fraction
+        assert x_b - x_a > length + 0.04 / W, "gap too small for the arrow"
+        xc = (x_a + x_b) / 2
+        fig.add_artist(FancyArrowPatch(
+            (xc - length / 2, y_mid), (xc + length / 2, y_mid),
+            transform=fig.transFigure, arrowstyle="-|>", mutation_scale=9,
+            lw=1.2, color=INK, zorder=9))
     letter(a, "c")
     letter(ax_m, "j")
     letter(ax_k, "l")

@@ -268,10 +268,10 @@ def build_jsx():
     lx += 108
     a("rect(%g,%g,9,9,%s,%s,0.35);" % (lx, ly, rgb(PALE[0]), rgb(GRID)))
     a("dot(%g,%g,1.1,%s);" % (lx + 4.5, ly + 4.5, rgb(INK)))
-    t(lx + 14, ly, [("configuration at the pixel centre", "R", 0)], 7.5, INK)
+    t(lx + 14, ly, [("configuration at the pixel center", "R", 0)], 7.5, INK)
     lx += 138
     a("rect(%g,%g,9,9,%s,%s,0.8);" % (lx, ly, rgb(LAB_FILL), rgb(LAB_EDGE)))
-    t(lx + 14, ly, [("labelled pixel", "R", 0)], 7.5, INK)
+    t(lx + 14, ly, [("labeled pixel", "R", 0)], 7.5, INK)
 
     out = str(OUT).replace("\\", "/")
     a(r"""

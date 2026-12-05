@@ -813,9 +813,9 @@ line([[262.00,214.00],[280.00,214.00]],[192,57,43],1.4);
 text(286,210,[["true transition line",R]],7.5,[34,34,34],"l");
 rect(370,210,9,9,[251,234,214],[181,181,181],0.35);
 dot(374.5,214.5,1.1,[34,34,34]);
-text(384,210,[["configuration at the pixel centre",R]],7.5,[34,34,34],"l");
+text(384,210,[["configuration at the pixel center",R]],7.5,[34,34,34],"l");
 rect(508,210,9,9,[158,202,225],[8,81,156],0.8);
-text(522,210,[["labelled pixel",R]],7.5,[34,34,34],"l");
+text(522,210,[["labeled pixel",R]],7.5,[34,34,34],"l");
 
 var base = "F:/Seminar Fujita/projects/probabilistic-csd-reconstruction/paper_figures/deck_figures/pixel_quantisation/pixel_quantisation";
 var o = new IllustratorSaveOptions(); o.pdfCompatible = true;
