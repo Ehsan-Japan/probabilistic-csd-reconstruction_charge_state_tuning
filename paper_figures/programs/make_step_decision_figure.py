@@ -18,6 +18,13 @@ strip and the threshold quantile run_19 chose on the validation devices;
 the kept pixels are checked to equal the study's.  Writes, into
 manuscript/jjap/3_methods/figures/: fig_step_decision.png and
 step_decision.json (the numbers the text quotes).
+
+    python paper_figures/programs/make_step_decision_figure.py --axes
+
+(user, 2026-12-05) the same figure with V1 (x) and V2 (y) axis labels on
+the voltage-plane panels (a)-(c) and (j)-(l), written as
+fig_step_decision_axes.png; fig_step_decision.png and step_decision.json
+are then left untouched.
 """
 import csv
 import json
@@ -98,6 +105,12 @@ def sweep_counts(test, band, i_dev):
             "sweeps_v1_mean": float(np.mean(n1)),
             "sweeps_v2_mean": float(np.mean(n2)),
             "len_v1_mean": float(np.mean(l1))}
+
+
+AXES = "--axes" in sys.argv
+# room under rows 1 and 3 for the V1 axis label (inches)
+XL = 0.16 if AXES else 0.0
+YA = 0.72 if AXES else 0.5           # height of the arrow (j) -> (k)
 
 
 def main():
@@ -192,10 +205,10 @@ def main():
     def xcol(k):
         return X0 + k * (ht + GX)
     hp, gp = 0.88, 0.10                    # a sweep plot; gap in a column
-    bot3 = 0.32
+    bot3 = 0.32 + XL
     bot2 = bot3 + hq + 0.90                # the step values (g)-(i); room
     #                                        for the two stage boxes between
-    bot1 = bot2 + 2 * hp + gp + 0.42       # row 1
+    bot1 = bot2 + 2 * hp + gp + 0.42 + XL  # row 1
     H = bot1 + ht + top_m
     fig = plt.figure(figsize=(W, H))
 
@@ -362,12 +375,18 @@ def main():
     # the arrow from what was measured to the result (j)
     from matplotlib.patches import ConnectionPatch
     fig.add_artist(ConnectionPatch(
-        xyA=(1.0, 0.5), coordsA=ax_m.transAxes, xyB=(0.0, 0.5),
+        # (raised in --axes, clear of the V2 label of (k))
+        xyA=(1.0, YA), coordsA=ax_m.transAxes, xyB=(0.0, YA),
         coordsB=ax_j.transAxes, arrowstyle="-|>", mutation_scale=9, lw=1.2,
         color=INK, shrinkA=3, shrinkB=3, zorder=9))
     # the operation the arrow stands for is named in the caption
     for ax_ in top3 + [a, ax_m, ax_j, ax_k]:
         frame(ax_)
+        if AXES:
+            # image columns are V1, rows V2 (origin lower), as the traces
+            # of (c): teal along V1 (a row), orange along V2 (a column)
+            ax_.set_xlabel("V$_1$", fontsize=6.5, labelpad=1.5)
+            ax_.set_ylabel("V$_2$", fontsize=6.5, labelpad=1.5)
     letter(a, "c")
     letter(ax_m, "j")
     letter(ax_k, "l")
@@ -404,16 +423,20 @@ def main():
     # (a)'s box from the same left edge as the full-width boxes to the
     # middle of the gap before (b)
     xm = xcol(0) + ht + GX / 2
-    frame_box(0.04, xm - 0.04, bot1 - 0.06,
+    frame_box(0.04, xm - 0.04, bot1 - 0.06 - XL,
               bot1 + ht + 0.24, "Step 1: Line prediction", PRED_C, PRED_BG)
-    frame_box(xm + 0.04, xr, bot1 - 0.06, bot1 + ht + 0.24,
+    frame_box(xm + 0.04, xr, bot1 - 0.06 - XL, bot1 + ht + 0.24,
               "Step 2a: Local acquisition", VER_C, VER_BG)
-    frame_box(0.04, xr, bot2 - 0.40, bot1 - 0.14,
+    frame_box(0.04, xr, bot2 - 0.40, bot1 - 0.14 - XL,
               "Step 2b: Step detection", VER_C, VER_BG)
-    frame_box(0.04, xr, bot3 - 0.26, bot2 - 0.48,
+    frame_box(0.04, xr, bot3 - 0.26 - XL, bot2 - 0.48,
               "Step 2c: Line selection", VER_C, VER_BG)
-    fig.savefig(os.path.join(OUT, "fig_step_decision.png"), dpi=400)
+    name = "fig_step_decision_axes.png" if AXES else "fig_step_decision.png"
+    fig.savefig(os.path.join(OUT, name), dpi=400)
     plt.close(fig)
+    print("wrote", os.path.join(OUT, name))
+    if AXES:
+        return
 
     # the numbers the text quotes (the vertical sweep, as before, and the
     # horizontal one)

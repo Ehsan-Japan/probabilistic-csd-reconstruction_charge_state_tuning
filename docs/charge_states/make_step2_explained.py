@@ -9,7 +9,7 @@ on one test device, with a picture of every stage.
 Every intermediate quantity is recomputed here with the same functions the
 study uses (run_19_two_step.two_step, charge_states.step_residual_map), for
 the +-5 px strip and the threshold quantile run_19 chose on the validation
-devices.  Writes Step2_explained.pdf into manuscript/jjap/.
+devices.  Writes Step2_explained.pdf into manuscript/jjap/explainers/.
 """
 import csv
 import os
@@ -44,7 +44,7 @@ DEVICE = "sample_223"
 CUT_COL = 22                       # the 1-D cut: this column, along V2
 CUT_ROWS = slice(4, 46)
 ZOOM = (slice(4, 24), slice(34, 60))   # rows, cols of the centre-line zoom
-OUT = os.path.join(ROOT, "manuscript", "jjap")
+OUT = os.path.join(ROOT, "manuscript", "jjap", "explainers")
 BUILD = os.path.join(OUT, "step2_explained_build")
 STRIP_C, CHECK_C, CENTRE_C, KEPT_C, TRUE_C, DROP_C = (
     "#e3eef8", "#a9c9e8", "#1f4e8c", "#c00000", "#9a9a9a", "#f2a65a")

@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 RUN = "4-5-6-7-8_rays_40-50-60_points_500_samples"
 EVID = os.path.join(ROOT, "results", RUN, "two_step")
-OUT = os.path.join(ROOT, "manuscript", "jjap")
+OUT = os.path.join(ROOT, "manuscript", "jjap", "explainers")
 BUILD = os.path.join(OUT, "table3_explained_build")
 
 
