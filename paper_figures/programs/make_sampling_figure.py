@@ -9,10 +9,11 @@ device of Fig. 12 (Fig. 18, Sec. 4.3).  Derived from make_final_figure.py.
     python paper_figures/programs/make_sampling_figure.py
 
 columns: equally spaced seeds (left), U-Net + local sweeps (right);
-(a), (b) a ZOOM x ZOOM window inside one charge state (Coulomb blockade,
-    no true line within 1 px) where U-Net + sweeps measure the least;
-(c), (d) the whole grid: measured pixels and estimated lines, the two
+(user, 2026-12-05) the whole grids are the main panels and come first:
+(a), (b) the whole grid: measured pixels and estimated lines, the two
     magnified squares dashed and joined to their panels;
+(c), (d) a ZOOM x ZOOM window inside one charge state (Coulomb blockade,
+    no true line within 1 px) where U-Net + sweeps measure the least;
 (e), (f) the ZOOM x ZOOM window, with at least MIN_TRUE true-line pixels,
     where the U-Net removes the most errors.
 In each magnified panel the pixels measured in it; the fraction of the
@@ -209,7 +210,7 @@ def main():
         grid(mid, *full, lw=0.12)
         true_dots(mid, yy, xx, m)
         for row, (rr, cc) in ((0, (r2, c2)), (2, (r, c))):
-            zax, lab = ax[row, k], "abef"[row + k]
+            zax, lab = ax[row, k], "cdef"[row + k]
             # the dashed square in the whole grid
             mid.add_patch(Rectangle((cc.start - 0.5, rr.start - 0.5), ZOOM,
                                     ZOOM, fill=False, ec="#444444", lw=0.8,
@@ -238,7 +239,7 @@ def main():
                     xyB=(x_ax, y_ax), coordsB=zax.transAxes,
                     color="#888888", lw=0.6, ls="--", zorder=8))
         frame(mid)
-        letter(mid, "cd"[k])
+        letter(mid, "ab"[k])  # (user, 2026-12-05) main panels first
     # the two columns, each in a box as in Fig. 1
     from matplotlib.patches import FancyBboxPatch
     for x0_, x1_, name, colr in (

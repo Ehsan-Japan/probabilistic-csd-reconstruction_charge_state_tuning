@@ -9,7 +9,7 @@ docs/charge_states/make_step_value_explained.py (step_value_explained.json),
 and are checked with make_step_threshold_figure.check() before drawing.
 
 Layout (17 cm wide, two rows, no banners):
-    (a) three 5 x 5 neighborhoods (P, Q, R) + measured key   (b) strip map
+    (a) strip map with P, Q, R   (b) their 5 x 5 neighborhoods, stacked
     (c) signal along the V1 sweep   (d) step-value histogram   (e) F1@1 vs q
 After drawing, every text is tested against every other text, line, marker
 and bar, and against the figure edge; the script stops on any overlap.
@@ -74,11 +74,25 @@ plt.rcParams.update({
 # retained pixels, in the window of (b).  Three rows: (a) (b) / (c) (d) /
 # (e) (f), with (f) under (b) at the same size, so the two compare cell by
 # cell.
-HB = 1.95                                    # height of (b) and (f)
+# (user, 2026-12-06) the strip map is (a), left; the three windows are (b),
+# stacked in the right column with an arrow from each pixel of (a) to its
+# window; every panel has the same width COLW, in two columns XL, XR.
+COLW, XL, XR = 2.55, 0.55, 3.70              # inches
+NR, NC = 13, 19                              # the window of the strip maps
+HB = COLW * NR / NC                          # height of (a) and (f)
 Y3 = 0.42                                    # bottom of row 3: (e), (f)
-Y2 = Y3 + HB + 0.62                          # bottom of row 2: (c), (d)
-BY = Y2 + 1.55 + 0.50                        # bottom of (b)
-WF, HF = 17.0 / 2.54, BY + HB + 0.08         # inches
+# (user, 2026-12-06) the three windows in a row under the map, with short
+# arrows from the map's lower edge; (b) and (c) stacked to the right of (a)
+Y2 = Y3 + HB + 0.62                          # bottom of (c) and of (a)'s row
+HC, HBB = 1.17, 1.25                         # heights of (c) and (b)
+YB = Y2 + HC + 0.25 + 0.50                   # bottom of (b)
+TOP = YB + HBB                               # top of (a) and (b)
+BY = TOP - HB                                # bottom of the map of (a)
+GW = 0.72                                    # side of each window
+GY = BY - 0.45 - GW                          # bottom of the windows
+WF, HF = 17.0 / 2.54, TOP + 0.10             # inches
+# (user, 2026-12-06) the map and the three windows are one panel (a); the
+# other panels are (b)-(e)
 
 
 def data():
@@ -162,51 +176,12 @@ def draw(d, sv):
     ex = {"P": pick("both"), "Q": pick("one"), "R": pick("none")}
     assert ex["P"] == (py, px)
 
-    # ---------------- (a) three 5 x 5 neighborhoods --------------------
-    # the style of Fig. 7(c): white = not measured, light blue = measured,
-    # gray grid, 1.1 pt windows, black ring; no key (named in the caption)
-    g, x0s, gy = 0.85, (0.14, 1.12, 2.10), BY + 1.08
-    axs_a = []
-    for (name, (cy, cx)), x0, cap in zip(
-            ex.items(), x0s, ("both directions", "one direction",
-                              "not tested")):
-        ax = ax_at(x0, gy, g, g)
-        axs_a.append(ax)
-        w5 = m[cy - 2:cy + 3, cx - 2:cx + 3]
-        img = np.ones((5, 5, 3))
-        img[w5] = to_rgb(MEAS_C)
-        both, one = u1[cy, cx] and u2[cy, cx], u1[cy, cx] ^ u2[cy, cx]
-        img[2, 2] = to_rgb(MAP_BOTH if both else
-                           (MAP_ONE if one else MAP_NONE))
-        ax.imshow(img, origin="lower", interpolation="nearest")
-        grid(ax, 5, 5)
-        for (rx, ry, rw, rh), col, good in (
-                ((0.5, 1.5, 3, 1), V1C, u1[cy, cx]),
-                ((1.5, 0.5, 1, 3), V2C, u2[cy, cx])):
-            ax.add_patch(Rectangle((rx, ry), rw, rh, fill=False, ec=col,
-                                   lw=1.1, zorder=4,
-                                   ls="-" if good else (0, (2.2, 1.4))))
-        ring(ax, 2, 2)
-        for dy, dx in ((0, -1), (0, 1), (-1, 0), (1, 0)):
-            if not m[cy + dy, cx + dx]:
-                xx, yy, h = 2 + dx, 2 + dy, 0.22
-                for sgn in (1, -1):
-                    ax.plot([xx - h, xx + h], [yy - sgn * h, yy + sgn * h],
-                            color=CROSS_C, lw=1.1, solid_capstyle="round",
-                            zorder=8, gid="grid")
-        ax.set_xlim(-0.5, 4.5)
-        ax.set_ylim(-0.5, 4.5)
-        frame(ax)
-        fig.text((x0 + g / 2) / WF, (gy - 0.06) / HF,
-                 "%s: %s" % (name, cap), ha="center", va="top")
-    letter(axs_a[0], "a", x=0.03, y=0.97)
-    axs_a[0].texts[-1].set_ha("left")
-
-    # ---------------- (b) the strip around P, as Fig. 7(c) ---------------
-    hb = HB
-    wb = hb * nc / nr
-    bx, by = 3.35, BY
+    # ---------------- (a) the strip around P, as Fig. 7(c) ---------------
+    assert (nr, nc) == (NR, NC)
+    hb, wb = HB, COLW
+    bx, by = XL, BY
     ax = ax_at(bx, by, wb, hb)
+    ax_map = ax
     # (user, 2026-12-05) two colors only, as Fig. 7(b): the swept strip
     # light blue, the binarized U-Net line blue
     img = np.ones((nr, nc, 3))
@@ -246,12 +221,67 @@ def draw(d, sv):
     ax.set_xlim(-0.5, nc - 0.5)
     ax.set_ylim(-0.5, nr - 0.5)
     frame(ax)
-    ax.set_xlabel("$V_1$ →", labelpad=3)
+    ax.set_xlabel("$V_1$ →", labelpad=3, loc="right")
     ax.set_ylabel("$V_2$ →", labelpad=3)
-    letter(ax, "b")
+    letter(ax, "a")
+    # ---------------- (b) three 5 x 5 neighborhoods, stacked -----------
+    # the style of Fig. 7(c): white = not measured, light blue = measured,
+    # gray grid, 1.1 pt windows, black ring; no key (named in the caption)
+    # left to right in the order of the pixels in the map (R, P, Q), so the
+    # arrows do not cross
+    g, gy = GW, GY
+    order = sorted(ex, key=lambda k_: ex[k_][1])
+    gap = (COLW - 3 * g) / 2
+    gxs = {k_: XL + i_ * (g + gap) for i_, k_ in enumerate(order)}
+    caps = {"P": "both directions", "Q": "one direction",
+            "R": "not tested"}
+    axs_a = {}
+    for name in order:
+        (cy, cx), cap, gx = ex[name], caps[name], gxs[name]
+        ax = ax_at(gx, gy, g, g)
+        axs_a[name] = ax
+        w5 = m[cy - 2:cy + 3, cx - 2:cx + 3]
+        img = np.ones((5, 5, 3))
+        img[w5] = to_rgb(MEAS_C)
+        both, one = u1[cy, cx] and u2[cy, cx], u1[cy, cx] ^ u2[cy, cx]
+        # (user, 2026-12-06) the center cell as in the map of (a): measured,
+        # light blue; P, Q and R differ only by their windows and crosses
+        assert m[cy, cx]
+        ax.imshow(img, origin="lower", interpolation="nearest")
+        grid(ax, 5, 5)
+        for (rx, ry, rw, rh), col, good in (
+                ((0.5, 1.5, 3, 1), V1C, u1[cy, cx]),
+                ((1.5, 0.5, 1, 3), V2C, u2[cy, cx])):
+            ax.add_patch(Rectangle((rx, ry), rw, rh, fill=False, ec=col,
+                                   lw=1.1, zorder=4,
+                                   ls="-" if good else (0, (2.2, 1.4))))
+        ring(ax, 2, 2)
+        for dy, dx in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+            if not m[cy + dy, cx + dx]:
+                xx, yy, h = 2 + dx, 2 + dy, 0.22
+                for sgn in (1, -1):
+                    ax.plot([xx - h, xx + h], [yy - sgn * h, yy + sgn * h],
+                            color=CROSS_C, lw=1.1, solid_capstyle="round",
+                            zorder=8, gid="grid")
+        ax.set_xlim(-0.5, 4.5)
+        ax.set_ylim(-0.5, 4.5)
+        frame(ax)
+        fig.text((gx + g / 2) / WF, (gy - 0.05) / HF,
+                 "%s: %s" % (name, cap), ha="center", va="top")
+    # (user, 2026-12-06) no box around (a)
+
+    # a short arrow from the map's lower edge, under each pixel, to the top
+    # of its window
+    from matplotlib.patches import ConnectionPatch
+    for name, (cy, cx) in ex.items():
+        cp = ConnectionPatch(
+            xyA=(cx, -0.5), coordsA=ax_map.transData, xyB=(0.5, 1.0),
+            coordsB=axs_a[name].transAxes, arrowstyle="-|>", color=INK,
+            lw=0.8, mutation_scale=7, shrinkA=1, shrinkB=1, zorder=12)
+        fig.add_artist(cp)
 
     # ---------------- (c) signal along the V1 sweep ---------------------
-    ax = ax_at(0.50, Y2, 1.90, 1.55)
+    ax = ax_at(XR, YB, COLW, HBB)
     nsw = len(sv["cols"])
     n = np.arange(1, nsw + 1)
     z = 1e3 * np.array(sv["z"])
@@ -295,10 +325,10 @@ def draw(d, sv):
         Line2D([], [], ls="", marker="s", color=INK, ms=4.6, label="P")],
         loc="upper left", frameon=False, handletextpad=0.3,
         borderaxespad=0.1, labelspacing=0.3, bbox_to_anchor=(-0.02, 1.04))
-    letter(ax, "c")
+    letter(ax, "b")
 
     # ---------------- (d) step values and threshold --------------------
-    ax = ax_at(3.35, Y2, 2.30, 1.42)
+    ax = ax_at(XR, Y2, COLW, HC)
     v = np.array(d["step"])
     near = np.array(d["near"], bool)
     T, q = d["threshold"], d["q"]
@@ -348,10 +378,10 @@ def draw(d, sv):
         loc="lower left", bbox_to_anchor=(-0.02, 1.0), ncol=2,
         frameon=False, handlelength=1.3, handletextpad=0.4,
         columnspacing=1.0, borderaxespad=0.15)
-    letter(cb, "d")
+    letter(cb, "c")
 
     # ---------------- (e) choice of q -----------------------------------
-    ax = ax_at(0.55, Y3 + 0.10, 2.05, 1.75)
+    ax = ax_at(XL, Y3, COLW, HB)
     for b_, f in d["val_f1"].items():
         ax.plot(d["QS"], f, "o-", ms=2.2, lw=0.8, color=WC[b_],
                 label="$w = %s$ px" % b_)
@@ -362,14 +392,14 @@ def draw(d, sv):
     ax.set_xticks([0.4, 0.6, 0.8, 1.0])
     ax.set_xlim(0.25, 1.02)
     ax.set_ylim(0.12, 1.08)
-    letter(ax, "e")
+    letter(ax, "d")
     ax.legend(loc="lower left", frameon=False, handlelength=1.4,
               handletextpad=0.4, borderaxespad=0.2, labelspacing=0.3)
 
     # ---------------- (f) the result: retained pixels vs the true line -----
     # drawn as Fig. 7(k): retained pixels dark blue on white, gray grid, red
     # dots on the true line; the window, size and names of (b)
-    ax = ax_at(bx, Y3, wb, hb)
+    ax = ax_at(XR, Y3, wb, hb)
     img = np.ones((nr, nc, 3))
     img[sv["zoom_kept"]] = to_rgb(KEPT_C)
     ax.imshow(img, origin="lower", interpolation="nearest")
@@ -387,7 +417,7 @@ def draw(d, sv):
     frame(ax)
     ax.set_xlabel("$V_1$ →", labelpad=3)
     ax.set_ylabel("$V_2$ →", labelpad=3)
-    letter(ax, "f")
+    letter(ax, "e")
     return fig
 
 
