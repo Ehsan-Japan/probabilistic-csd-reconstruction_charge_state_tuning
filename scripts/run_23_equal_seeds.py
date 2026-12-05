@@ -75,7 +75,13 @@ def fig_curve(path):
     eq = [r for r in eq if r["band"] != "0"]
     rows = [r for r in rows if r["setting"] != "band ±0 px"]
     g = lambda m: [r for r in rows if r["method"] == m]          # noqa
-    plt.rcParams.update({"font.family": "Arial", "font.size": 8})
+    plt.rcParams.update({"font.family": "Arial", "font.size": 8,
+                         "mathtext.fontset": "custom",
+                         "mathtext.it": "Arial:italic"})
+    # (user, 2026-12-05) one name for the strip size, the half-width w of
+    # Sec. 2.4.1: "w = 2 px", not "±2 px"
+    # upright, as every symbol in the manuscript text
+    wlab = lambda b: f"w = {b} px"                                 # noqa
     fig, a = plt.subplots(figsize=(5.2, 3.6), constrained_layout=True)
     # one point per U-Net setting it is matched to; no line, since nothing
     # was measured between the costs
@@ -84,7 +90,7 @@ def fig_curve(path):
     a.plot(*xy(eq), "s", color="#8c8c8c", ms=4,
            label="Uniform-grid local sweeps")
     for r in eq:                        # its margin, as for the red points
-        a.annotate(f"±{r['band']} px",
+        a.annotate(wlab(r["band"]),
                    (float(r["measured"]), float(r["f1"])),
                    textcoords="offset points", ha="left", fontsize=6.5,
                    color="#6e6e6e",
@@ -96,7 +102,7 @@ def fig_curve(path):
     a.plot(*xy(two), "o-", color="#c00000", ms=4,
            label="U-Net-guided local sweeps (Step 2)")
     for r in two:                       # which margin each point is
-        a.annotate(r["setting"].replace("band ", ""),
+        a.annotate(wlab(r["setting"].replace("band ±", "").split()[0]),
                    (float(r["measured"]), float(r["f1"])),
                    textcoords="offset points", xytext=(-4, 5), ha="right",
                    fontsize=6.5, color="#c00000")
@@ -118,6 +124,9 @@ def fig_curve(path):
 
 
 def main():
+    if "--plot-w" in sys.argv:      # the manuscript's figure, new labels
+        fig_curve(os.path.join(R.OUT, "fig_f1_vs_measured_w.png"))
+        return
     if "--plot" in sys.argv:
         fig_curve(os.path.join(R.OUT, "fig_f1_vs_measured.png"))
         return
