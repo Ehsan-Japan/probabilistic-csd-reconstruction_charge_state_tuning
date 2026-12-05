@@ -43,6 +43,37 @@ def test_gap_at_the_frame_is_closed():
     assert C.score(res, cs, Y, 0.02, 0.02)["acc_rel"] == 1.0
 
 
+def test_line_fit_bridges_a_gap():
+    cs, Y = _toy()
+    broken = Y.copy()
+    # cut a 4-pixel gap in the dot-1 line at column ~20, between crossings
+    broken[47:51, 17:24] = False
+    before = C.score(C.label_states(broken, 0.02, 0.02), cs, Y, 0.02, 0.02)
+    fixed = C.fit_lines(broken, min_len=3, max_ext=10, keep=1)
+    after = C.score(C.label_states(fixed, 0.02, 0.02), cs, Y, 0.02, 0.02)
+    assert before["acc_rel"] < 1.0
+    assert after["acc_rel"] == 1.0
+
+
+def test_line_fit_leaves_a_complete_map_alone():
+    cs, Y = _toy()
+    fixed = C.fit_lines(Y, min_len=3, max_ext=10, keep=1)
+    assert C.score(C.label_states(fixed, 0.02, 0.02), cs, Y, 0.02,
+                   0.02)["acc_rel"] == 1.0
+
+
+def test_few_electron_scores():
+    cs, Y = _toy(cells=5.0)
+    res = C.label_states(Y, 0.02, 0.02)
+    f = C.score_few(res, cs, Y, nmax=3)
+    assert f["acc_few"] == 1.0 and f["bal_few"] == 1.0
+    assert f["land_11"] == 1.0
+    zero = dict(res, labels=np.zeros_like(res["labels"]))
+    f0 = C.score_few(zero, cs, Y, nmax=3)
+    assert f0["land_11"] == 0.0
+    assert f0["bal_few"] == 1.0 / f0["n_states_few"]
+
+
 def test_missing_line_merges_two_states():
     cs, Y = _toy()
     lab, n = C.regions(Y)

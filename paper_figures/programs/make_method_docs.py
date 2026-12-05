@@ -104,19 +104,19 @@ PAPER_TITLE = ("Probabilistic reconstruction of charge stability diagrams "
 AUTHORS = ("Ehsan Alizadeh Kashtiban{1,2,*}, Takafumi Fujita{2,3,4,5,6}, "
            "and Akira Oiwa{2,4,5,6}")
 AFFILIATIONS = (
-    "{1}Department of Physics, Graduate School of Science, Osaka University, "
+    "{1}Department of Physics, Graduate School of Science, The University of Osaka, "
     "Toyonaka, Osaka, 560-0043, Japan",
-    "{2}SANKEN, Osaka University, Ibaraki, Osaka 567-0047, Japan",
+    "{2}SANKEN, The University of Osaka, Ibaraki, Osaka 567-0047, Japan",
     "{3}Artificial Intelligence Research Center, The Institute of Scientific "
-    "and Industrial Research, Osaka University, 8-1 Mihogaoka, Ibaraki, "
+    "and Industrial Research, The University of Osaka, 8-1 Mihogaoka, Ibaraki, "
     "Osaka 567-0047, Japan",
-    "{4}Center for Quantum Information and Quantum Biology, Osaka "
-    "University, 1-2 Machikaneyama, Toyonaka, Osaka 560-0043, Japan",
+    "{4}Center for Quantum Information and Quantum Biology, The University of "
+    "Osaka, 1-2 Machikaneyama, Toyonaka, Osaka 560-0043, Japan",
     "{5}Center for Spintronics Research Network, Graduate School of "
-    "Engineering Science, Osaka University, 1-3 Machikaneyama, Toyonaka, "
+    "Engineering Science, The University of Osaka, 1-3 Machikaneyama, Toyonaka, "
     "Osaka 560-8531, Japan",
     "{6}Spintronics Research Network Division, Institute for Open "
-    "Transdisciplinary Research (OTRI), Osaka University, Osaka 565-0871, "
+    "Transdisciplinary Research (OTRI), The University of Osaka, Osaka 565-0871, "
     "Japan",
 )
 EMAIL = "*E-mail: alizadeh21@sanken.osaka-u.ac.jp"
@@ -2757,7 +2757,7 @@ def _place_static(figures):
 
 SIGNATURE = (
     "Ehsan Alizadeh Kashtiban, on behalf of all authors",
-    "Department of Physics, Graduate School of Science, Osaka University",
+    "Department of Physics, Graduate School of Science, The University of Osaka",
     "E-mail: alizadeh21@sanken.osaka-u.ac.jp",
 )
 

@@ -255,6 +255,93 @@ def label_states(B: np.ndarray, dx: float, dy: float) -> Dict:
             "unreached_px": int((labels[..., 0] == -999).sum())}
 
 
+# ── fitting straight lines to a line map ──────────────────────────────────
+
+# (shortest piece kept in px, longest extension in px, keep the original map)
+FIT_GRID = [(m, e, k) for m in (3, 5, 8) for e in (5, 10, 20, 40)
+            for k in (0, 1)]
+
+
+def _draw(B, r0, c0, r1, c1):
+    """Set the pixels of the straight segment (r0,c0)-(r1,c1) in B."""
+    n = int(np.ceil(max(abs(r1 - r0), abs(c1 - c0)))) + 1
+    rr = np.rint(np.linspace(r0, r1, n)).astype(int)
+    cc = np.rint(np.linspace(c0, c1, n)).astype(int)
+    ok = (rr >= 0) & (rr < B.shape[0]) & (cc >= 0) & (cc < B.shape[1])
+    B[rr[ok], cc[ok]] = True
+
+
+def fit_lines(B: np.ndarray, min_len: int = 5, max_ext: int = 20,
+              keep: int = 1) -> np.ndarray:
+    """
+    Straight-line repair of a binary line map.
+
+    The map is thinned and cut at its junctions into pieces (the same
+    pieces slopes_from_lines fits).  Every piece of at least min_len pixels
+    is replaced by its least-squares straight segment, between the extreme
+    projections of its pixels.  Each end of that segment is then extended
+    along the segment's own direction, one pixel at a time, for at most
+    max_ext pixels; the extension is drawn only if it reaches another line
+    pixel or the frame, so a line is joined to what it was heading for and
+    never left dangling.  With keep, the original map is kept underneath.
+    """
+    from skimage.morphology import skeletonize
+    B = np.asarray(B, bool)
+    H, W = B.shape
+    skel = skeletonize(B)
+    nb = ndimage.convolve(skel.astype(int), np.array([[1, 1, 1], [1, 0, 1],
+                                                      [1, 1, 1]]),
+                          mode="constant")
+    lab, n = ndimage.label(skel & (nb < 3), structure=np.ones((3, 3)))
+    out = B.copy() if keep else np.zeros_like(B)
+    segs = []
+    for k, sl in enumerate(ndimage.find_objects(lab), start=1):
+        piece = np.zeros_like(B)
+        piece[sl] = lab[sl] == k
+        r, c = np.nonzero(piece)
+        if len(r) < min_len:
+            continue
+        mr, mc = r.mean(), c.mean()
+        X = np.stack([r - mr, c - mc], 1)
+        u = np.linalg.svd(X, full_matrices=False)[2][0]   # (dr, dc), unit
+        t = X @ u
+        p0 = (mr + t.min() * u[0], mc + t.min() * u[1])
+        p1 = (mr + t.max() * u[0], mc + t.max() * u[1])
+        _draw(out, *p0, *p1)
+        # the piece's own thick line: an extension must leave it first
+        own = ndimage.distance_transform_edt(~piece) <= 2.5
+        ends = []
+        for j, p, d in ((np.argmax(t), p1, u), (np.argmin(t), p0, -u)):
+            er, ec = r[j], c[j]
+            w = skel[max(er - 1, 0):er + 2, max(ec - 1, 0):ec + 2]
+            o = piece[max(er - 1, 0):er + 2, max(ec - 1, 0):ec + 2]
+            if not (w & ~o).any():        # a free end: nothing attached
+                ends.append((p, d))
+        segs.append((ends, own))
+    for ends, own in segs:
+        for start, d in ends:
+            path = []
+            for s in range(1, max_ext + 1):
+                rr = int(round(start[0] + s * d[0]))
+                cc = int(round(start[1] + s * d[1]))
+                if not (0 <= rr < H and 0 <= cc < W):
+                    break                                  # reached frame
+                path.append((rr, cc))
+                if B[rr, cc] and not own[rr, cc]:
+                    break                                  # reached a line
+            else:
+                continue                                   # reached nothing
+            for rr, cc in path:
+                out[rr, cc] = True
+    return out
+
+
+def fit_knob(k) -> str:
+    m, e, keep = k
+    return (f"min piece {m}px, extend up to {e}px, "
+            f"{'keep' if keep else 'replace'} original")
+
+
 # ── the non-ML reference: lines from the dense sensor image ───────────────
 
 # Two conventional detectors on the full dense charge-sensor scan, each with
@@ -275,7 +362,8 @@ DENSE_GRID = (
        for thin in (0, 1) for dil in (0, 1)])
 
 
-def step_residual_map(Z: np.ndarray, w: int, rel: bool) -> np.ndarray:
+def step_residual_map(Z: np.ndarray, w: int, rel: bool,
+                      measured: np.ndarray = None) -> np.ndarray:
     """How much each pixel-to-pixel difference departs from its neighbours.
 
     Along each axis: d = first difference, b = its running median over w
@@ -283,10 +371,15 @@ def step_residual_map(Z: np.ndarray, w: int, rel: bool) -> np.ndarray:
     with rel, divided by |b| + median |d|, so a step counts relative to the
     local slope.  A smooth background, however steep, leaves almost nothing;
     a charge transition is a jump.  The larger of the two axes is kept.
+
+    With `measured`, the two global numbers (the min-max scaling and the
+    median |d|) are taken over measured pixels only, so nothing from an
+    unmeasured pixel enters the result.
     """
     from scipy.ndimage import median_filter
     Z = np.asarray(Z, dtype=float)
-    Z = (Z - Z.min()) / (np.ptp(Z) or 1.0)
+    ref = Z[measured] if measured is not None and measured.any() else Z
+    Z = (Z - ref.min()) / (np.ptp(ref) or 1.0)
     out = np.zeros(Z.shape)
     for ax in (0, 1):
         d = np.diff(Z, axis=ax)
@@ -294,7 +387,14 @@ def step_residual_map(Z: np.ndarray, w: int, rel: bool) -> np.ndarray:
                           mode="nearest")
         r = np.abs(d - b)
         if rel:
-            r = r / (np.abs(b) + np.median(np.abs(d)))
+            if measured is not None:
+                both = (measured[1:] & measured[:-1]) if ax == 0 else \
+                    (measured[:, 1:] & measured[:, :-1])
+                scale = np.median(np.abs(d[both])) if both.any() else \
+                    np.median(np.abs(d))
+            else:
+                scale = np.median(np.abs(d))
+            r = r / (np.abs(b) + scale)
         out = np.maximum(out, np.pad(r, [(0, 1), (0, 0)] if ax == 0
                                      else [(0, 0), (0, 1)]))
     return out
@@ -449,6 +549,52 @@ def score(res: Dict, cs: np.ndarray, Y: np.ndarray, dx: float,
                 float(np.linalg.norm(_centroid(t, dx, dy)
                                      - _centroid(p, dx, dy)))
                 if t.any() and p.any() else np.nan)
+    return out
+
+
+def score_few(res: Dict, cs: np.ndarray, Y: np.ndarray,
+              nmax: int = 3) -> Dict:
+    """
+    The few-electron region only: true n1 <= nmax and n2 <= nmax.
+
+    Absolute labels (no shift), because the top-right corner is (0,0) on
+    every device and an experiment needs the real occupation.
+
+    acc_few       fraction of the region's scored pixels with the right
+                  (n1, n2)
+    bal_few       the same per true state, averaged over the states present
+                  (each state counts once, however large)
+    land_11       1 if the gates parked at the centre of the predicted (1,1)
+                  region (its pixel farthest from the region's edge) are
+                  really in (1,1); 0 if not or if no (1,1) was predicted;
+                  nan if (1,1) is not in the window
+    """
+    m = keep_mask(Y)
+    roi = (cs[..., 0] <= nmax) & (cs[..., 1] <= nmax)
+    P = res["labels"]
+    tcode, pcode = state_code(cs), state_code(P)
+    sel = m & roi
+    out = {"few_px_%": 100.0 * sel.mean()}
+    if not sel.any():
+        out.update(acc_few=np.nan, bal_few=np.nan, land_11=np.nan,
+                   n_states_few=0)
+        return out
+    right = tcode == pcode
+    out["acc_few"] = float(right[sel].mean())
+    states = np.unique(tcode[sel])
+    out["bal_few"] = float(np.mean([right[sel & (tcode == s)].mean()
+                                    for s in states]))
+    out["n_states_few"] = int(len(states))
+    if not (tcode == 1001).any():
+        out["land_11"] = np.nan
+    else:
+        p11 = pcode == 1001
+        if not p11.any():
+            out["land_11"] = 0.0
+        else:
+            dist = ndimage.distance_transform_edt(np.pad(p11, 1))[1:-1, 1:-1]
+            r, c = np.unravel_index(np.argmax(dist), dist.shape)
+            out["land_11"] = float(tcode[r, c] == 1001)
     return out
 
 
@@ -650,19 +796,19 @@ def _write_labels(ax, L, ext, fs=4.5):
     x0, x1, y0, y1 = ext
     code = state_code(L)
     for c in np.unique(code):
-        if c < 0:
-            continue
         lab, n = ndimage.label(code == c, structure=_FOUR)
         for k in range(1, n + 1):
             r, cc = np.nonzero(lab == k)
-            if len(r) < LABEL_MIN_PX:
+            if len(r) < LABEL_MIN_PX or L[r[0], cc[0], 0] == -999:
                 continue
             # the region's pixel nearest its centroid, so the text sits
-            # inside even a curved region
+            # inside even a curved region; the text is the label itself,
+            # which may be negative where propagation went wrong
             j = np.argmin((r - r.mean()) ** 2 + (cc - cc.mean()) ** 2)
+            n1, n2 = L[r[j], cc[j]]
             ax.text(x0 + cc[j] * (x1 - x0) / (W - 1),
                     y0 + r[j] * (y1 - y0) / (H - 1),
-                    f"{c // 1000},{c % 1000}", fontsize=fs, ha="center",
+                    f"{n1},{n2}", fontsize=fs, ha="center",
                     va="center", color=INK)
 
 
