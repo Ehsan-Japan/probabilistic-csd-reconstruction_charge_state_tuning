@@ -229,6 +229,12 @@ def build_jsx():
                     x, y = px0 + c * cell, py0 + (n - 1 - r) * cell
                     a("rect(%g,%g,%g,%g,null,%s,0.8);"
                       % (x, y, cell, cell, rgb(LAB_EDGE)))
+        # (user, 2026-12-05) the measured point of every pixel: its centre
+        for r in range(n):
+            for c in range(n):
+                x, y = px0 + (c + 0.5) * cell, py0 + (n - 0.5 - r) * cell
+                a("dot(%g,%g,%g,%s);" % (x, y, 0.9 if n > 10 else 1.3,
+                                         rgb(INK)))
         zx = SIDE / (BX1 - BX0)
         zy = SIDE / (BY1 - BY0)
         for seg in lines_zoom:
@@ -262,6 +268,10 @@ def build_jsx():
     poly([(lx, ly + 4), (lx + 18, ly + 4)], 1.4, LINE)
     t(lx + 24, ly, [("true transition line", "R", 0)], 7.5, INK)
     lx += 108
+    a("rect(%g,%g,9,9,[255,255,255],%s,0.35);" % (lx, ly, rgb(GRID)))
+    a("dot(%g,%g,1.1,%s);" % (lx + 4.5, ly + 4.5, rgb(INK)))
+    t(lx + 14, ly, [("pixel center (measured point)", "R", 0)], 7.5, INK)
+    lx += 128
     a("rect(%g,%g,9,9,%s,%s,0.8);" % (lx, ly, rgb(LAB_FILL), rgb(LAB_EDGE)))
     t(lx + 14, ly, [("labeled pixel", "R", 0)], 7.5, INK)
 
