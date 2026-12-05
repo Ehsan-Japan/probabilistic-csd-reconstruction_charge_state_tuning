@@ -40,8 +40,9 @@ OUT = os.path.join(ROOT, "manuscript", "jjap", "3_methods", "figures")
 ACC = os.path.join(ROOT, "manuscript", "revision_1", "Fig8_vector")
 BASE = os.path.join(OUT, "Fig8")
 
-# as Fig. 7: teal V1 sweep, orange V2 sweep, red true-line dots
-V1C, V2C, LINEC = "#1b9e9e", "#b45309", "#d00000"
+# (user) V1 dark blue, V2 blue: the blues of Fig. 7 (kept lines, U-Net line)
+V1C, V2C, LINEC = "#0b2f6b", "#2563eb", "#d00000"
+KEPT_C = "#0b2f6b"                           # retained pixels, Fig. 7(k)
 CUMC, OTHERC = "#0072B2", "#bdbdbd"
 MAP_BOTH, MAP_ONE, MAP_NONE, MAP_RAY = "#bfd3f8", "#f8dfa6", "#6b7280", \
     "#e5e7eb"
@@ -68,7 +69,15 @@ plt.rcParams.update({
     "pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none",
 })
 
-WF, HF = 17.0 / 2.54, 4.55                   # inches
+# (user, 2026-12-05) a final panel (f): the result, true lines against the
+# retained pixels, in the window of (b).  Three rows: (a) (b) / (c) (d) /
+# (e) (f), with (f) under (b) at the same size, so the two compare cell by
+# cell.
+HB = 1.95                                    # height of (b) and (f)
+Y3 = 0.42                                    # bottom of row 3: (e), (f)
+Y2 = Y3 + HB + 0.62                          # bottom of row 2: (c), (d)
+BY = Y2 + 1.55 + 0.50                        # bottom of (b)
+WF, HF = 17.0 / 2.54, BY + HB + 0.08         # inches
 
 
 def data():
@@ -76,6 +85,16 @@ def data():
         d = json.load(fh)
     sv = M.step_value_data()
     M.check(d, sv)                           # every number of the figure
+    # (f): paper_figures/programs/fig8_kept.py, from run_19's sweep_lines
+    with open(os.path.join(M.OUT, "fig8_kept.json"), encoding="utf-8") as fh:
+        k = json.load(fh)
+    kept, tested = np.array(k["kept"], bool), np.array(k["tested"], bool)
+    st = np.array(sv["zoom_strip"], bool)
+    u1, u2 = np.array(sv["zoom_v1"], bool), np.array(sv["zoom_v2"], bool)
+    assert k["device"] == sv["device"] and kept.shape == st.shape
+    assert np.array_equal(tested, st & (u1 | u2)) and not (kept & ~tested).any()
+    assert k["n_kept"] == d["n_kept"] and k["n_kept_near"] == d["kept_near"]
+    sv["zoom_kept"] = kept
     return d, sv
 
 
@@ -85,9 +104,40 @@ def draw(d, sv):
     def ax_at(x, y, w, h):                   # inches from the bottom left
         return fig.add_axes([x / WF, y / HF, w / WF, h / HF])
 
-    def plabel(x, y, lab):                   # panel label, top-left
-        fig.text(x / WF, y / HF, "(%s)" % lab, fontsize=9,
-                 fontweight="bold", va="top", ha="left")
+    def letter(ax_, lab, x=0.97, y=0.95):
+        """Panel letter as in Fig. 7 (make_step_decision_figure.letter)."""
+        ax_.text(x, y, "(%s)" % lab, transform=ax_.transAxes, ha="right",
+                 va="top", fontsize=7.5, fontweight="bold", zorder=10,
+                 gid="letter", bbox=dict(boxstyle="round,pad=0.2",
+                                         fc="white", ec="#999999", lw=0.6))
+
+    def frame(ax_):                          # as Fig. 7: bare, 0.6 pt
+        ax_.set_xticks([])
+        ax_.set_yticks([])
+        for s_ in ax_.spines.values():
+            s_.set_visible(True)
+            s_.set_color(FRAME)
+            s_.set_linewidth(0.6)
+
+    def grid(ax_, nx, ny):                   # as Fig. 7(c)
+        for k_ in range(nx + 1):
+            ax_.axvline(k_ - 0.5, color=GRID, lw=0.2, zorder=3, gid="grid")
+        for k_ in range(ny + 1):
+            ax_.axhline(k_ - 0.5, color=GRID, lw=0.2, zorder=3, gid="grid")
+
+    from matplotlib.collections import PatchCollection
+    from matplotlib.patches import Circle
+
+    def ring(ax_, x, y):                     # as the ring of Fig. 7(c)
+        ax_.add_patch(Circle((x, y), 0.5, fill=False, ec="#111111", lw=0.9,
+                             zorder=9))
+
+    def into(ax_, x1, y1, x0, y0, colr):     # arrow into a sweep, Fig. 7(c)
+        ax_.annotate("", xy=(x1, y1), xytext=(x0, y0), zorder=7,
+                     annotation_clip=False,
+                     arrowprops=dict(arrowstyle="-|>", color=colr, lw=0.9,
+                                     mutation_scale=6, shrinkA=0,
+                                     shrinkB=0))
 
     m = np.array(sv["zoom_measured"], bool)
     st = np.array(sv["zoom_strip"], bool)
@@ -110,65 +160,49 @@ def draw(d, sv):
     assert ex["P"] == (py, px)
 
     # ---------------- (a) three 5 x 5 neighborhoods --------------------
-    plabel(0.04, 4.50, "a")
-    g, x0s, gy = 0.66, (0.22, 1.02, 1.82), 3.55
+    # the style of Fig. 7(c): white = not measured, light blue = measured,
+    # gray grid, 1.1 pt windows, black ring; no key (named in the caption)
+    g, x0s, gy = 0.85, (0.14, 1.12, 2.10), BY + 1.08
+    axs_a = []
     for (name, (cy, cx)), x0, cap in zip(
             ex.items(), x0s, ("both directions", "one direction",
                               "not tested")):
         ax = ax_at(x0, gy, g, g)
+        axs_a.append(ax)
         w5 = m[cy - 2:cy + 3, cx - 2:cx + 3]
         img = np.ones((5, 5, 3))
         img[w5] = to_rgb(MEAS_C)
-        ax.imshow(img, origin="lower", interpolation="nearest",
-                  extent=(-0.5, 4.5, -0.5, 4.5))
-        for k in range(6):
-            ax.plot([k - 0.5] * 2, [-0.5, 4.5], color=GRID, lw=0.2, zorder=3)
-            ax.plot([-0.5, 4.5], [k - 0.5] * 2, color=GRID, lw=0.2, zorder=3)
         both, one = u1[cy, cx] and u2[cy, cx], u1[cy, cx] ^ u2[cy, cx]
-        fill = MAP_BOTH if both else (MAP_ONE if one else MAP_NONE)
-        ax.add_patch(Rectangle((1.5, 1.5), 1, 1, fc=fill, ec=INK, lw=0.9,
-                               zorder=5))
-        ax.text(2, 2, name, ha="center", va="center", fontsize=7.5,
-                fontweight="bold", zorder=9, gid="oncell",
-                color="white" if fill == MAP_NONE else INK)
-        ins = 0.10
+        img[2, 2] = to_rgb(MAP_BOTH if both else
+                           (MAP_ONE if one else MAP_NONE))
+        ax.imshow(img, origin="lower", interpolation="nearest")
+        grid(ax, 5, 5)
         for (rx, ry, rw, rh), col, good in (
-                ((0.5, 1.5 + ins, 3, 1 - 2 * ins), V1C, u1[cy, cx]),
-                ((1.5 + ins, 0.5, 1 - 2 * ins, 3), V2C, u2[cy, cx])):
+                ((0.5, 1.5, 3, 1), V1C, u1[cy, cx]),
+                ((1.5, 0.5, 1, 3), V2C, u2[cy, cx])):
             ax.add_patch(Rectangle((rx, ry), rw, rh, fill=False, ec=col,
-                                   lw=1.3, zorder=7,
+                                   lw=1.1, zorder=4,
                                    ls="-" if good else (0, (2.2, 1.4))))
+        ring(ax, 2, 2)
         for dy, dx in ((0, -1), (0, 1), (-1, 0), (1, 0)):
             if not m[cy + dy, cx + dx]:
                 xx, yy, h = 2 + dx, 2 + dy, 0.22
                 for sgn in (1, -1):
                     ax.plot([xx - h, xx + h], [yy - sgn * h, yy + sgn * h],
                             color=CROSS_C, lw=1.1, solid_capstyle="round",
-                            zorder=8)
+                            zorder=8, gid="grid")
         ax.set_xlim(-0.5, 4.5)
         ax.set_ylim(-0.5, 4.5)
-        ax.set_xticks([])
-        ax.set_yticks([])
-        for s_ in ax.spines.values():
-            s_.set_visible(True)
-            s_.set_color(FRAME)
-            s_.set_linewidth(LW)
-        fig.text((x0 + g / 2) / WF, (gy - 0.06) / HF, cap, ha="center",
-                 va="top")
-    # measured / not measured key, one row under the grids
-    ky = gy - 0.42
-    for kx, fc, lab in ((0.62, MEAS_C, "measured"),
-                        (1.47, "white", "not measured")):
-        fig.add_artist(Rectangle((kx / WF, (ky - 0.05) / HF), 0.10 / WF,
-                                 0.10 / HF, fc=fc, ec=FRAME, lw=0.5,
-                                 transform=fig.transFigure))
-        fig.text((kx + 0.15) / WF, ky / HF, lab, va="center")
+        frame(ax)
+        fig.text((x0 + g / 2) / WF, (gy - 0.06) / HF,
+                 "%s: %s" % (name, cap), ha="center", va="top")
+    letter(axs_a[0], "a", x=0.03, y=0.97)
+    axs_a[0].texts[-1].set_ha("left")
 
-    # ---------------- (b) the strip around P ---------------------------
-    plabel(2.78, 4.50, "b")
-    hb = 1.62
+    # ---------------- (b) the strip around P, as Fig. 7(c) ---------------
+    hb = HB
     wb = hb * nc / nr
-    bx, by = 3.05, 2.72
+    bx, by = 3.35, BY
     ax = ax_at(bx, by, wb, hb)
     img = np.ones((nr, nc, 3))
     img[m & ~st] = to_rgb(MAP_RAY)
@@ -176,65 +210,38 @@ def draw(d, sv):
     img[st & (u1 ^ u2)] = to_rgb(MAP_ONE)
     img[st & ~(u1 | u2)] = to_rgb(MAP_NONE)
     ax.imshow(img, origin="lower", interpolation="nearest")
-    for k in range(1, nc):
-        ax.plot([k - 0.5] * 2, [-0.5, nr - 0.5], color=GRID, lw=0.2, zorder=3)
-    for k in range(1, nr):
-        ax.plot([-0.5, nc - 0.5], [k - 0.5] * 2, color=GRID, lw=0.2, zorder=3)
-    ty, tx = np.nonzero(tr)
-    from matplotlib.collections import PatchCollection
-    from matplotlib.patches import Circle
-    ax.add_collection(PatchCollection(
-        [Circle((x, y), DOT_R) for y, x in zip(ty, tx)], fc=LINEC,
-        ec="none", zorder=5))
-    ax.add_patch(Rectangle((px - 1.5, py - 0.5), 3, 1, fill=False, ec=V1C,
-                           lw=1.4, zorder=7))
+    grid(ax, nc, nr)
+    ty, tx = np.nonzero(tr)                  # the true line: red dots
+    dots = [Circle((x, y), DOT_R) for y, x in zip(ty, tx)]
+    pc = ax.add_collection(PatchCollection(dots, fc=LINEC, ec="none",
+                                           zorder=5, gid="dots"))
+    pc._dot_list = dots
+    # teal: the V1 sweep of Fig. 7(e) through P; orange: P's V2 window
+    c0 = px - sv["cols"].index(sv["P"][1])
+    nsw = len(sv["cols"])
+    ax.add_patch(Rectangle((c0 - 0.5, py - 0.5), nsw, 1, fill=False,
+                           ec=V1C, lw=1.1, zorder=4))
     ax.add_patch(Rectangle((px - 0.5, py - 1.5), 1, 3, fill=False, ec=V2C,
-                           lw=1.4, zorder=7))
+                           lw=1.1, zorder=4))
+    into(ax, c0 - 0.55, py, c0 - 2.0, py, V1C)
+    into(ax, px, py - 1.55, px, py - 3.0, V2C)
     for name, (cy, cx) in ex.items():
-        dark = name == "P" or not (u1[cy, cx] or u2[cy, cx])
-        ax.add_patch(Rectangle((cx - 0.5, cy - 0.5), 1, 1,
-                               fc=INK if name == "P" else "none",
-                               ec=INK, lw=0.9, zorder=8))
-        ax.text(cx, cy - 0.02, name, ha="center", va="center", fontsize=7,
-                fontweight="bold", color="white" if dark else INK,
-                zorder=9, gid="oncell")
+        ring(ax, cx, cy)
+        # the name above the ring, on a small white box (Fig. 7 letter)
+        ax.text(cx + (0.0 if name == "P" else 0.0), cy + 0.62, name,
+                ha="center", va="bottom", fontsize=7, fontweight="bold",
+                zorder=10, gid="name",
+                bbox=dict(boxstyle="round,pad=0.12", fc="white",
+                          ec="none"))
     ax.set_xlim(-0.5, nc - 0.5)
     ax.set_ylim(-0.5, nr - 0.5)
-    ax.set_xticks([])
-    ax.set_yticks([])
-    for s_ in ax.spines.values():
-        s_.set_visible(True)
-        s_.set_color(FRAME)
-        s_.set_linewidth(LW)
+    frame(ax)
     ax.set_xlabel("$V_1$ →", labelpad=3)
     ax.set_ylabel("$V_2$ →", labelpad=3)
-    # legend of (b), to the right of the map
-    lx, ly, dy = bx + wb + 0.16, by + hb - 0.10, 0.215
-    entries = (("sq", MAP_BOTH, "both directions"),
-               ("sq", MAP_ONE, "one direction"),
-               ("sq", MAP_NONE, "not tested"),
-               ("sq", MAP_RAY, "ray pixel (Step 1)"),
-               ("dot", LINEC, "true transition line"),
-               ("fr", V1C, "$V_1$ window of P"),
-               ("fr", V2C, "$V_2$ window of P"))
-    for i, (kind, col, lab) in enumerate(entries):
-        y = ly - i * dy
-        if kind == "dot":
-            fig.add_artist(Line2D([(lx + 0.05) / WF], [y / HF], marker="o",
-                                  ms=2 * DOT_R * hb / nr * 72, color=col,
-                                  mec="none",
-                                  transform=fig.transFigure))
-        else:
-            fig.add_artist(Rectangle(
-                (lx / WF, (y - 0.05) / HF), 0.10 / WF, 0.10 / HF,
-                fc=col if kind == "sq" else "none",
-                ec=FRAME if kind == "sq" else col,
-                lw=0.5 if kind == "sq" else 1.2, transform=fig.transFigure))
-        fig.text((lx + 0.17) / WF, y / HF, lab, va="center")
+    letter(ax, "b")
 
     # ---------------- (c) signal along the V1 sweep ---------------------
-    plabel(0.04, 2.30, "c")
-    ax = ax_at(0.50, 0.50, 1.62, 1.55)
+    ax = ax_at(0.50, Y2, 1.90, 1.55)
     nsw = len(sv["cols"])
     n = np.arange(1, nsw + 1)
     z = 1e3 * np.array(sv["z"])
@@ -274,14 +281,14 @@ def draw(d, sv):
         Line2D([], [], ls="", marker="o", color=V1C, mec="none", ms=4,
                label="tested along $V_1$"),
         Line2D([], [], ls="", marker="o", mfc="white", mec=V1C, mew=0.9,
-               ms=4, label="a $V_1$ neighbor not measured"),
+               ms=4, label="$V_1$ neighbor not measured"),
         Line2D([], [], ls="", marker="s", color=INK, ms=4.6, label="P")],
         loc="upper left", frameon=False, handletextpad=0.3,
         borderaxespad=0.1, labelspacing=0.3, bbox_to_anchor=(-0.02, 1.04))
+    letter(ax, "c")
 
     # ---------------- (d) step values and threshold --------------------
-    plabel(2.42, 2.30, "d")
-    ax = ax_at(2.88, 0.50, 1.86, 1.42)
+    ax = ax_at(3.35, Y2, 2.30, 1.42)
     v = np.array(d["step"])
     near = np.array(d["near"], bool)
     T, q = d["threshold"], d["q"]
@@ -297,7 +304,7 @@ def draw(d, sv):
     ax.set_xscale("log")
     xlo, xhi = bins[0] / 1.15, bins[-1] * 1.35
     ax.set_xlim(xlo, xhi)
-    ymax = ax.get_ylim()[1] * 1.22
+    ymax = ax.get_ylim()[1] * 1.32
     ax.set_ylim(0, ymax)
     ax.axvspan(T, xhi, color=KEEP_BG, lw=0, zorder=0, gid="bg")
     ax.axvline(T, color=INK, ls=(0, (3, 2)), lw=0.8, zorder=4)
@@ -310,13 +317,13 @@ def draw(d, sv):
     frac = (np.arange(1, len(vs) + 1) + (~pos).sum()) / len(v)
     cb.plot(vs, frac, color=CUMC, lw=1.0, zorder=5)
     cb.plot([T, xhi], [q, q], color=CUMC, ls=(0, (1, 1.5)), lw=0.8)
-    cb.set_ylim(0, 1.22)
+    cb.set_ylim(0, 1.32)
     cb.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     cb.tick_params(axis="y", colors=CUMC)
     cb.set_ylabel("Cumulative fraction", color=CUMC)
     cb.text(xhi / 1.12, q + 0.03, "$q = %.1f$" % q, color=CUMC,
             ha="right", va="bottom")
-    cb.text(T * 1.10, 1.17, "$T = %.3f$" % T, ha="left", va="top")
+    cb.text(T * 1.10, 1.27, "$T = %.3f$" % T, ha="left", va="top")
     pv = sv["P_best"]
     hP = np.histogram(v[pos], bins=bins)[0][np.searchsorted(bins, pv) - 1]
     ax.annotate("P", (pv, hP + 2), (pv, ymax * 0.34), ha="center",
@@ -331,10 +338,10 @@ def draw(d, sv):
         loc="lower left", bbox_to_anchor=(-0.02, 1.0), ncol=2,
         frameon=False, handlelength=1.3, handletextpad=0.4,
         columnspacing=1.0, borderaxespad=0.15)
+    letter(cb, "d")
 
     # ---------------- (e) choice of q -----------------------------------
-    plabel(5.20, 2.30, "e")
-    ax = ax_at(5.60, 0.50, 1.02, 1.55)
+    ax = ax_at(0.55, Y3 + 0.10, 2.05, 1.75)
     for b_, f in d["val_f1"].items():
         ax.plot(d["QS"], f, "o-", ms=2.2, lw=0.8, color=WC[b_],
                 label="$w = %s$ px" % b_)
@@ -344,8 +351,33 @@ def draw(d, sv):
     ax.set_ylabel("Mean F1@1 (validation)")
     ax.set_xticks([0.4, 0.6, 0.8, 1.0])
     ax.set_xlim(0.25, 1.02)
+    ax.set_ylim(0.12, 1.08)
+    letter(ax, "e")
     ax.legend(loc="lower left", frameon=False, handlelength=1.4,
               handletextpad=0.4, borderaxespad=0.2, labelspacing=0.3)
+
+    # ---------------- (f) the result: retained pixels vs the true line -----
+    # drawn as Fig. 7(k): retained pixels dark blue on white, gray grid, red
+    # dots on the true line; the window, size and names of (b)
+    ax = ax_at(bx, Y3, wb, hb)
+    img = np.ones((nr, nc, 3))
+    img[sv["zoom_kept"]] = to_rgb(KEPT_C)
+    ax.imshow(img, origin="lower", interpolation="nearest")
+    grid(ax, nc, nr)
+    dots = [Circle((x, y), DOT_R) for y, x in zip(ty, tx)]
+    pc = ax.add_collection(PatchCollection(dots, fc=LINEC, ec="none",
+                                           zorder=5, gid="dots"))
+    pc._dot_list = dots
+    for name, (cy, cx) in ex.items():
+        ax.text(cx, cy + 0.62, name, ha="center", va="bottom", fontsize=7,
+                fontweight="bold", zorder=10, gid="name",
+                bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none"))
+    ax.set_xlim(-0.5, nc - 0.5)
+    ax.set_ylim(-0.5, nr - 0.5)
+    frame(ax)
+    ax.set_xlabel("$V_1$ →", labelpad=3)
+    ax.set_ylabel("$V_2$ →", labelpad=3)
+    letter(ax, "f")
     return fig
 
 
@@ -387,7 +419,7 @@ def overlaps(fig):
     for ax in fig.axes:
         arts = []
         for ln in ax.lines:
-            if ln.get_gid() == "dots":
+            if ln.get_gid() in ("dots", "grid"):
                 continue
             xy = ln.get_xydata()
             if len(xy) == 0:
@@ -400,6 +432,13 @@ def overlaps(fig):
                     pts.append(a_ + s_ * (b_ - a_))
             pts = tr.transform(np.array(pts if pts else xy))
             arts.append(("line", ln, pts))
+        for col_ in ax.collections:
+            if col_.get_gid() == "dots":
+                cen = ax.transData.transform(
+                    [pa.center for pa in col_._dot_list]) \
+                    if hasattr(col_, "_dot_list") else None
+                if cen is not None:
+                    arts.append(("line", col_, cen))
         for p in ax.patches:
             if p.get_gid() == "bg" or not p.get_visible():
                 continue
