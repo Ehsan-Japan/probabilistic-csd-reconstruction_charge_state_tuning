@@ -42,7 +42,8 @@ BASE = os.path.join(OUT, "Fig8")
 
 # (user) V1 dark blue, V2 blue: the blues of Fig. 7 (kept lines, U-Net line)
 V1C, V2C, LINEC = "#0b2f6b", "#2563eb", "#d00000"
-KEPT_C = "#0b2f6b"                           # retained pixels, Fig. 7(k)
+KEPT_C = "#0b2f6b"
+STRIP_C, UNET_C = "#bfd3f8", "#2563eb"       # Fig. 7(b): CHECK_C, LINE_C                           # retained pixels, Fig. 7(k)
 CUMC, OTHERC = "#0072B2", "#bdbdbd"
 MAP_BOTH, MAP_ONE, MAP_NONE, MAP_RAY = "#bfd3f8", "#f8dfa6", "#6b7280", \
     "#e5e7eb"
@@ -95,6 +96,8 @@ def data():
     assert np.array_equal(tested, st & (u1 | u2)) and not (kept & ~tested).any()
     assert k["n_kept"] == d["n_kept"] and k["n_kept_near"] == d["kept_near"]
     sv["zoom_kept"] = kept
+    sv["zoom_unet"] = np.array(k["unet"], bool)
+    assert not (sv["zoom_unet"] & ~st).any()
     return d, sv
 
 
@@ -204,11 +207,11 @@ def draw(d, sv):
     wb = hb * nc / nr
     bx, by = 3.35, BY
     ax = ax_at(bx, by, wb, hb)
+    # (user, 2026-12-05) two colors only, as Fig. 7(b): the swept strip
+    # light blue, the binarized U-Net line blue
     img = np.ones((nr, nc, 3))
-    img[m & ~st] = to_rgb(MAP_RAY)
-    img[st & u1 & u2] = to_rgb(MAP_BOTH)
-    img[st & (u1 ^ u2)] = to_rgb(MAP_ONE)
-    img[st & ~(u1 | u2)] = to_rgb(MAP_NONE)
+    img[st] = to_rgb(STRIP_C)
+    img[sv["zoom_unet"]] = to_rgb(UNET_C)
     ax.imshow(img, origin="lower", interpolation="nearest")
     grid(ax, nc, nr)
     ty, tx = np.nonzero(tr)                  # the true line: red dots
@@ -219,12 +222,19 @@ def draw(d, sv):
     # teal: the V1 sweep of Fig. 7(e) through P; orange: P's V2 window
     c0 = px - sv["cols"].index(sv["P"][1])
     nsw = len(sv["cols"])
-    ax.add_patch(Rectangle((c0 - 0.5, py - 0.5), nsw, 1, fill=False,
-                           ec=V1C, lw=1.1, zorder=4))
-    ax.add_patch(Rectangle((px - 0.5, py - 1.5), 1, 3, fill=False, ec=V2C,
-                           lw=1.1, zorder=4))
+    # a white edge keeps the blue frames visible on the blue U-Net cells
+    from matplotlib import patheffects
+    halo = [patheffects.withStroke(linewidth=2.6, foreground="white")]
+    for rect in (Rectangle((c0 - 0.5, py - 0.5), nsw, 1, fill=False, ec=V1C,
+                           lw=1.1, zorder=4),
+                 Rectangle((px - 0.5, py - 1.5), 1, 3, fill=False, ec=V2C,
+                           lw=1.1, zorder=4.1)):
+        rect.set_path_effects(halo)
+        ax.add_patch(rect)
     into(ax, c0 - 0.55, py, c0 - 2.0, py, V1C)
     into(ax, px, py - 1.55, px, py - 3.0, V2C)
+    for an in ax.texts[-2:]:
+        an.arrow_patch.set_path_effects(halo)
     for name, (cy, cx) in ex.items():
         ring(ax, cx, cy)
         # the name above the ring, on a small white box (Fig. 7 letter)

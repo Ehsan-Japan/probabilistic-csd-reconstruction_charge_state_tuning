@@ -219,20 +219,16 @@ def build_jsx():
                     a("rect(%g,%g,%g,%g,%s,null,0);"
                       % (x, y, cell, cell, rgb(LAB_FILL)))
                 else:
-                    a("rect(%g,%g,%g,%g,%s,%s,0.35);"
-                      % (x, y, cell, cell, rgb(STATE[tuple(occ[r, c])]),
-                         rgb(GRID)))
+                    # (user, 2026-12-05) "keep things simple": no colour
+                    # per charge configuration, white pixels on a grid
+                    a("rect(%g,%g,%g,%g,[255,255,255],%s,0.35);"
+                      % (x, y, cell, cell, rgb(GRID)))
         for r in range(n):
             for c in range(n):
                 if lab[r, c]:
                     x, y = px0 + c * cell, py0 + (n - 1 - r) * cell
                     a("rect(%g,%g,%g,%g,null,%s,0.8);"
                       % (x, y, cell, cell, rgb(LAB_EDGE)))
-        for r in range(n):
-            for c in range(n):
-                x, y = px0 + (c + 0.5) * cell, py0 + (n - 0.5 - r) * cell
-                a("dot(%g,%g,%g,%s);" % (x, y, 0.9 if n > 10 else 1.3,
-                                         rgb(INK)))
         zx = SIDE / (BX1 - BX0)
         zy = SIDE / (BY1 - BY0)
         for seg in lines_zoom:
@@ -266,10 +262,6 @@ def build_jsx():
     poly([(lx, ly + 4), (lx + 18, ly + 4)], 1.4, LINE)
     t(lx + 24, ly, [("true transition line", "R", 0)], 7.5, INK)
     lx += 108
-    a("rect(%g,%g,9,9,%s,%s,0.35);" % (lx, ly, rgb(PALE[0]), rgb(GRID)))
-    a("dot(%g,%g,1.1,%s);" % (lx + 4.5, ly + 4.5, rgb(INK)))
-    t(lx + 14, ly, [("configuration at the pixel center", "R", 0)], 7.5, INK)
-    lx += 138
     a("rect(%g,%g,9,9,%s,%s,0.8);" % (lx, ly, rgb(LAB_FILL), rgb(LAB_EDGE)))
     t(lx + 14, ly, [("labeled pixel", "R", 0)], 7.5, INK)
 
