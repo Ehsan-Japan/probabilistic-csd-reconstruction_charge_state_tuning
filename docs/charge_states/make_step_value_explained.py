@@ -253,7 +253,7 @@ def p3(d):
                  "(r does not depend on the unit).\n"
                  f"s = {1e3*d['s_v1']:.3f}: the median of |d| "
                  "over all measured neighbor pairs along $V_{1}$ on this "
-                 "device; it stops r from\nblowing up when the change before "
+                 "device (page 3); it stops r from\nblowing up when the change before "
                  "is almost zero.", fontsize=8.5, color=GRAY, va="top",
                  linespacing=1.4)
         a = fig.add_axes([0.12, y - 0.30, 0.80, 0.22])
@@ -264,10 +264,9 @@ def p3(d):
               color=[BLUE if v > d["threshold"] else "#b8b8b8"
                      for v in r[ok]])
         a.set_yscale("log")
-        a.axhline(d["threshold"], ls="--", color=INK, lw=0.9)
-        a.text(n[-1] + 0.45, d["threshold"] * 1.1,
-               f"threshold of this device = {d['threshold']:.3f}",
-               fontsize=8, va="bottom", ha="right")
+        a.axhline(d["threshold"], ls="--", color=INK, lw=0.9,
+                  label=f"threshold of this device = {d['threshold']:.3f}")
+        a.legend(loc="upper left", frameon=False, fontsize=8.5)
         for k, v in zip(n[ok], r[ok]):
             a.text(k, v * 1.12, f"{v:.2f}", ha="center", fontsize=8)
         a.set_xticks(n)
@@ -286,8 +285,8 @@ def p3(d):
                  f"q-quantile of all tested step values (q = {d['q']:.1f}, "
                  f"Sec. 2.4.3), so about {100 * (1 - d['q']):.0f} % of the "
                  "tested pixels are kept,\neven where the signal is "
-                 "smooth: the side effect of the quantile rule noted "
-                 "before.", fontsize=9, color=RED, va="top",
+                 "smooth: the side effect of the quantile rule (threshold: "
+                 "pages 7-8).", fontsize=9, color=RED, va="top",
                  linespacing=1.4)
     page(PDF_, "3.  The step value: one change against the one before",
          ["“Three pixels in a line”: to judge pixel k we need "

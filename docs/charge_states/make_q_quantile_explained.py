@@ -156,7 +156,7 @@ def make_p_device(d):
         ax.set_xlabel("step value of a tested pixel (log scale)")
         ax.set_ylabel("number of pixels")
         ax.legend(frameon=False, fontsize=8, loc="upper right")
-        ax.set_title("Fig. 7 device (%s), ±%d px strip: %d tested pixels, "
+        ax.set_title("Fig. 7 device (%s), w = %d px strip: %d tested pixels, "
                      "%d kept (right of the line)"
                      % (d["device"], d["band"], d["n_tested"], d["n_kept"]),
                      fontsize=9)
@@ -178,7 +178,7 @@ def make_p_choose(d):
         cols = {"1": "#7fb3e6", "2": KEEP_C, "3": "#b45309"}
         for b, f in d["val_f1"].items():
             ax.plot(d["QS"], f, "o-", ms=3.5, lw=1, color=cols[b],
-                    label="±%s px strip" % b)
+                    label="w = %s px" % b)
             qb = d["q_by_band"][b]
             ax.plot(qb, max(f), "o", ms=10, mfc="none", mec=cols[b], mew=1.4)
         ax.set_xlabel("quantile level q")
