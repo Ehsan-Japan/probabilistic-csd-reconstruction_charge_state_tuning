@@ -1263,6 +1263,8 @@ def fig_threshold_panels(row=False):
     a.set_xlabel("threshold on $P$", fontsize=fs, color=INK)
     a.set_ylabel("F1@1, validation", fontsize=fs, color=INK)
     a.set_ylim(-0.02, 1.0)
+    # (user, 2026-12-05) x ticks every 0.2, as on the y axis (was 0.5, 1.0)
+    a.set_xticks([0.4, 0.6, 0.8, 1.0])
     a.grid(True, color=J_GRID, linewidth=0.5, linestyle=(0, (1, 3)),
            alpha=0.85)
     a.set_axisbelow(True)
@@ -1298,9 +1300,18 @@ def fig_threshold_panels(row=False):
         fig.colorbar(im, ax=ax, fraction=0.046,
                      pad=0.03).ax.set_visible(False)
 
+    from matplotlib.ticker import FuncFormatter, MultipleLocator
+    one_decimal = FuncFormatter(                 # with a true minus sign
+        lambda v, _: ("%.1f" % v).replace("-", "−")
+        if abs(v) > 1e-9 else "0.0")
     for ax in (b, c, d):
         ax.set_xlabel("$V_1$ (mV)", fontsize=fs, color=INK)
         ax.set_ylabel("$V_2$ (mV)", fontsize=fs, color=INK)
+        # (user, 2026-12-05) the same ticks on both voltage axes: every
+        # 0.5 mV, one decimal (was 0.25 mV / two decimals on V2, 1 mV on V1)
+        for axis in (ax.xaxis, ax.yaxis):
+            axis.set_major_locator(MultipleLocator(0.5))
+            axis.set_major_formatter(one_decimal)
     for ax, letter in zip((b, a, c, d), "abcd"):
         ax.tick_params(labelsize=fs - 1.5, colors=INK)
         for sp in ax.spines.values():
