@@ -1,0 +1,123 @@
+% dqd_model_circuit_v4.tex -- the capacitor network ALONE, for the merged
+% Fig. 3 (user, 2026-12-06: "merge figure 3a with figure 4 ... we dont need
+% matrice"; then "circuit labels too small to read in print -> make them
+% much larger").  Made from dqd_model_full_bigb_v3.tex: no matrices, no
+% "(a)" (the compositor adds the boxed "a"), every label much larger, the
+% islands and label offsets grown to match.
+% Build: pdflatex, then pdftoppm -png -r 600 -singlefile
+\documentclass[border=10pt]{standalone}
+\newcommand{\LBL}{\fontsize{30}{30}\selectfont}
+\newcommand{\QDL}{\fontsize{34}{34}\selectfont}
+\usepackage{amsmath}
+\usepackage{tikz}
+% brackets of one weight for every matrix of (b), see the header
+\newlength\brw \setlength\brw{0.70pt}   % stroke (v2 one-row glyph: 9 px)
+\newlength\bra \setlength\bra{3.33pt}   % arm, stroke included (43 px)
+\newlength\brp \setlength\brp{-1.0pt}      % overhang above/below the entries
+\newlength\brh
+\newcommand{\brkL}{\hbox{\vrule width\brw\kern-\brw
+  \vbox to\brh{\hrule width\bra height\brw\vss\hrule width\bra height\brw}}}
+\newcommand{\brkR}{\hbox{\vbox to\brh{\hrule width\bra height\brw\vss
+  \hrule width\bra height\brw}\kern-\brw\vrule width\brw}}
+\newcommand{\bmat}[1]{%
+  \setbox0=\hbox{$\displaystyle\begin{matrix}#1\end{matrix}$}%
+  \setlength\brh{\dimexpr\ht0+\dp0+2\brp\relax}%
+  \mkern3mu\mathopen{\vcenter{\brkL}}\mkern 0.5mu\vcenter{\box0}\mkern 0.5mu
+  \mathclose{\vcenter{\brkR}}}
+\usetikzlibrary{calc,intersections}
+
+\begin{document}
+\begin{tikzpicture}[
+    island/.style = {circle, draw, line width=0.9pt, minimum size=29mm,
+                     fill=white, inner sep=0pt},
+    gate/.style   = {circle, draw, line width=0.9pt, minimum size=5.5mm,
+                     fill=white, inner sep=0pt},
+    wire/.style   = {line width=1.0pt},
+    lab/.style    = {font=\LBL, inner sep=2.2pt,
+                     fill=white, fill opacity=0.92,
+                     text opacity=1},
+  ]
+
+  % ── nodes ──────────────────────────────────────────────────────────────
+  \node[gate]   (g1) at (-5.8,  4.8) {};
+  \node[gate]   (g2) at ( 5.8,  4.8) {};
+  \node[gate]   (g3) at ( 0.0, -7.4) {};
+  \node[island] (d1) at (-2.3,  1.1) {\QDL$QD_1$};
+  \node[island] (d2) at ( 2.3,  1.1) {\QDL$QD_2$};
+  \node[island] (s1) at ( 0.0, -3.0) {\QDL$QD_\mathrm{s}$};
+
+  \node[font=\QDL] at ($(g1)+(0,1.10)$) {$V_{g1}$};
+  \node[font=\QDL] at ($(g2)+(0,1.10)$) {$V_{g2}$};
+  \node[font=\QDL] at ($(g3)+(0,-1.10)$) {$V_{g3}$};
+
+  % ── the capacitor symbol ───────────────────────────────────────────────
+  % #1,#2  two points a short way apart ON the wire: the plates are drawn
+  %        square to the line joining them, so this works on a curve as well
+  %        as on a straight, and the white stroke opens the gap between them.
+  % #3     the label, #4 where it sits
+  \newcommand{\plates}[5]{%
+    \draw[white, line width=2.2pt] (#1) -- (#2);
+    \draw[line width=1.5pt] ($(#1)!0.40cm!90:(#2)$) --
+                            ($(#1)!0.40cm!-90:(#2)$);
+    \draw[line width=1.5pt] ($(#2)!0.40cm!90:(#1)$) --
+                            ($(#2)!0.40cm!-90:(#1)$);
+    \coordinate (mid) at ($(#1)!0.5!(#2)$);
+    \node[lab] at ($(mid)!#5!#4:(#2)$) {$c_{#3}$};
+  }
+
+  % ── every wire first, so no plate is drawn over by a later line ────────
+  \draw[wire] (g1) -- (d1);
+  \draw[wire] (g2) -- (d2);
+  \draw[wire, name path=cross1] (g1) -- (d2);
+  \draw[wire, name path=cross2] (g2) -- (d1);
+  \draw[wire] (d1) -- (d2);
+  \draw[wire] (d1) -- (s1);
+  \draw[wire] (d2) -- (s1);
+  \draw[wire] (g3) -- (s1);
+  \draw[wire] (d1) .. controls (-6.4,0.4) and (-5.0,-6.2) .. (g3);
+  \draw[wire] (d2) .. controls ( 6.4,0.4) and ( 5.0,-6.2) .. (g3);
+  \draw[wire] (g1) .. controls (-9.4,1.6) and (-7.0,-5.4) .. (s1);
+  \draw[wire] (g2) .. controls ( 9.4,1.6) and ( 7.0,-5.4) .. (s1);
+
+  % ── the hop, at the one crossing the graph cannot avoid ────────────────
+  % g1--d2 and g2--d1 meet on the axis of symmetry; the point is taken from
+  % the path rather than guessed.
+  \path[name intersections={of=cross1 and cross2, by=xing}];
+  \fill[white] ($(xing)+(-0.24,-0.04)$) rectangle ($(xing)+(0.24,0.30)$);
+  \draw[wire] ($(xing)+(-0.22,-0.03)$) arc (180:0:0.22);
+
+  % ── the plates ─────────────────────────────────────────────────────────
+  \path (g1) -- (d1) coordinate[pos=0.56] (a1) coordinate[pos=0.64] (a2);
+  \plates{a1}{a2}{d_1g_1}{-90}{1.55cm}
+  \path (g2) -- (d2) coordinate[pos=0.56] (b1) coordinate[pos=0.64] (b2);
+  \plates{b1}{b2}{d_2g_2}{90}{1.55cm}
+
+  \path (g1) -- (d2) coordinate[pos=0.19] (c1) coordinate[pos=0.25] (c2);
+  \plates{c1}{c2}{d_2g_1}{90}{1.75cm}
+  \path (g2) -- (d1) coordinate[pos=0.19] (e1) coordinate[pos=0.25] (e2);
+  \plates{e1}{e2}{d_1g_2}{-90}{1.75cm}
+
+  \path (d1) -- (d2) coordinate[pos=0.47] (f1) coordinate[pos=0.53] (f2);
+  \plates{f1}{f2}{d_1d_2}{-90}{1.0cm}
+  \path (d1) -- (s1) coordinate[pos=0.62] (h1) coordinate[pos=0.70] (h2);
+  \plates{h1}{h2}{s_1d_1}{-90}{1.55cm}
+  \path (d2) -- (s1) coordinate[pos=0.62] (i1) coordinate[pos=0.70] (i2);
+  \plates{i1}{i2}{s_1d_2}{90}{1.55cm}
+  \path (g3) -- (s1) coordinate[pos=0.45] (j1) coordinate[pos=0.53] (j2);
+  \plates{j1}{j2}{s_1g_3}{-90}{1.55cm}
+
+  \path (d1) .. controls (-6.4,0.4) and (-5.0,-6.2) .. (g3)
+        coordinate[pos=0.68] (k1) coordinate[pos=0.74] (k2);
+  \plates{k1}{k2}{d_1g_3}{-90}{1.55cm}
+  \path (d2) .. controls (6.4,0.4) and (5.0,-6.2) .. (g3)
+        coordinate[pos=0.68] (l1) coordinate[pos=0.74] (l2);
+  \plates{l1}{l2}{d_2g_3}{90}{1.55cm}
+  \path (g1) .. controls (-9.4,1.6) and (-7.0,-5.4) .. (s1)
+        coordinate[pos=0.46] (m1) coordinate[pos=0.52] (m2);
+  \plates{m1}{m2}{s_1g_1}{-90}{1.55cm}
+  \path (g2) .. controls (9.4,1.6) and (7.0,-5.4) .. (s1)
+        coordinate[pos=0.46] (n1) coordinate[pos=0.52] (n2);
+  \plates{n1}{n2}{s_1g_2}{90}{1.55cm}
+
+\end{tikzpicture}
+\end{document}

@@ -2,8 +2,8 @@
 (user, 2026-12-06): "merge figure 3a with figure 4 ... we dont need matrice
 (figure 3b) ... it will become 1*4".
 
-  (a)      the capacitor network, cropped from dqd_model_full_bigb_v3.png
-           (its matrices panel (b) is dropped, and so is its "(a)" label)
+  (a)      the capacitor network, dqd_model_circuit_v4.png (circuit only,
+           large labels; from docs/figures/dqd_model_circuit_v4.tex)
   (b)-(d)  the transition-line panels of pixel_quantisation, exported with
            the letters b, c, d (PQ_LETTERS=bcd make_pixel_quantisation_ai.py)
 
@@ -18,7 +18,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 FIGS = ROOT / "manuscript" / "jjap" / "3_methods" / "figures"
-CIRCUIT = FIGS / "dqd_model_full_bigb_v3.png"
+CIRCUIT = FIGS / "dqd_model_circuit_v4.png"   # docs/figures/*.tex
 LINES_ABC = FIGS / "pixel_quantisation.png"          # source of the boxed "a"
 LINES_BCD = (ROOT / "paper_figures" / "deck_figures" / "pixel_quantisation"
              / "pixel_quantisation_bcd.png")
@@ -40,25 +40,12 @@ def main():
     assert lines.size == abc.size
     W, H = lines.size
 
-    # (a): the circuit only.  The matrices start right of the widest blank
-    # column band; the "(a)" label is the ink in the top-left corner.
+    # (a): the circuit alone, with large labels (user, 2026-12-06: "make
+    # them much larger"), docs/figures/dqd_model_circuit_v4.tex
     circ = Image.open(CIRCUIT).convert("RGB")
-    m = ink(circ)
-    cols = m.any(axis=0)
-    cw = circ.size[0]
-    gaps, run = [], 0
-    for x in range(cw):
-        run = run + 1 if not cols[x] else 0
-        gaps.append(run)
-    gap_end = int(np.argmax(gaps[: int(cw * 0.75)]))  # widest gap, left 3/4
-    cut = gap_end - gaps[gap_end] + 1                  # start of that gap
-    assert 0.45 * cw < cut < 0.7 * cw, cut
-    m[:, cut:] = False
-    lab = m[: int(0.09 * m.shape[0]), : int(0.06 * cw)]   # "(a)" label
-    assert lab.any()
-    m[: int(0.09 * m.shape[0]), : int(0.06 * cw)] = False
-    x0, y0, x1, y1 = bbox(m)
+    x0, y0, x1, y1 = bbox(ink(circ))
     circ = circ.crop((x0, y0, x1, y1))
+    cut = None
 
     # the square plot of panel (b) sets the height of the circuit
     pm = ink(lines, 120)
