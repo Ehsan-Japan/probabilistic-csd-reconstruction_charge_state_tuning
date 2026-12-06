@@ -323,7 +323,7 @@ def main():
     stp_ax[2].text(idx3[false3].mean(), 0.5 * stp_ax[2].get_ylim()[1],
                    # (user, 2026-10-27) "U-Net": the network proposes,
                    # the step detector decides
-                   "U-Net\npredicted\nline,\nrejected", ha="center",
+                   "predicted\nline,\nrejected", ha="center",
                    va="center",
                    fontsize=5.8, color="#2b5d8f")
 
@@ -444,7 +444,7 @@ def main():
     # middle of the gap before (b)
     xm = xcol(0) + ht + GX / 2
     frame_box(0.04, xm - 0.04, bot1 - 0.06 - XL,
-              bot1 + ht + 0.24, "Step 1: Line prediction", PRED_C, PRED_BG)
+              bot1 + ht + 0.24, "Step 1: Transition-line prediction", PRED_C, PRED_BG)
     frame_box(xm + 0.04, xr, bot1 - 0.06 - XL, bot1 + ht + 0.24,
               "Step 2a: Local acquisition", VER_C, VER_BG)
     frame_box(0.04, xr, bot2 - 0.40, bot1 - 0.14 - XL,

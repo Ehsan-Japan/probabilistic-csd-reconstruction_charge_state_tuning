@@ -246,7 +246,7 @@ def main():
             # (user, 2026-10-27) the terms of Fig. 11 and Table II
             (0.03, FW / 2 - 0.035, "Uniform-grid local sweeps", SLATE),
             (FW / 2 + 0.035, FW - 0.03,
-             "U-Net-guided local sweeps", BLUE)):
+             "Local-sweep verification (Step 2)", BLUE)):
         y0_, y1_ = 0.03, FH - 0.09
         fig.add_artist(FancyBboxPatch(
             (x0_ / FW, y0_ / FH), (x1_ - x0_) / FW, (y1_ - y0_) / FH,

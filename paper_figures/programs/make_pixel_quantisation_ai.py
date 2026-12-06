@@ -17,6 +17,7 @@ the same QArray model and capacitances as the dataset:
 Output: paper_figures/deck_figures/pixel_quantisation/  (.ai .pdf .png .svg)
 """
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -30,7 +31,10 @@ ROOT = Path(__file__).resolve().parents[2]
 DEVICE = (ROOT / "data" / "_device_pools" / "devices_n550_res100_c1df7b6bf"
           / "sample_1")
 OUT = ROOT / "paper_figures" / "deck_figures" / "pixel_quantisation"
-NAME = "pixel_quantisation"
+# (user, 2026-12-06) the merged figure (circuit as (a)) needs these panels
+# as (b)-(d): PQ_LETTERS=bcd PQ_NAME=pixel_quantisation_bcd
+NAME = os.environ.get("PQ_NAME", "pixel_quantisation")
+LETTERS = os.environ.get("PQ_LETTERS", "abc")
 
 RES = 100                    # the paper's grid
 Z0, ZN = (26, 28), 16        # zoom: first pixel (col, row), pixels per side
@@ -256,11 +260,11 @@ def build_jsx():
         a("rect(%g,%g,%g,%g,[255,255,255],%s,0.6);" % (x, y, b, b, rgb(INK)))
         t(x + b / 2, y + 1.3, [(letter, "B", 0)], 8, INK, "c")
 
-    panel_title(PA, "a")
+    panel_title(PA, LETTERS[0])
     gridded(PB, occ_b, lab_b, ZN, "b", [("\\u0394", "R", 0)])
-    panel_title(PB, "b")
+    panel_title(PB, LETTERS[1])
     gridded(PC, occ_c, lab_c, M, "c", [("2\\u0394", "R", 0)])
-    panel_title(PC, "c")
+    panel_title(PC, LETTERS[2])
 
     # ── legend ───────────────────────────────────────────────────────────
     ly = PA[1] + SIDE + 26

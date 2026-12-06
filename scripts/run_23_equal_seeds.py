@@ -100,14 +100,14 @@ def fig_curve(path):
                       dict(xytext=(5, -2), va="top")))
     two = g("U-Net, then local check")
     a.plot(*xy(two), "o-", color="#c00000", ms=4,
-           label="U-Net-guided local sweeps (Step 2)")
+           label="Local-sweep verification (Step 2)")
     for r in two:                       # which margin each point is
         a.annotate(wlab(r["setting"].replace("band ±", "").split()[0]),
                    (float(r["measured"]), float(r["f1"])),
                    textcoords="offset points", xytext=(-4, 5), ha="right",
                    fontsize=6.5, color="#c00000")
     a.plot(*xy(g("U-Net only")), "o", color="#2a6ab0", ms=6,
-           label="U-Net prediction (Step 1)")
+           label="Transition-line prediction (Step 1)")
     a.set_xlabel("Fraction of plane measured (%)")
     a.set_ylabel("F1@1")
     a.set_xlim(0, 60)

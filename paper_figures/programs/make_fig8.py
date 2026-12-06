@@ -267,7 +267,8 @@ def draw(d, sv):
         ax.set_ylim(-0.5, 4.5)
         frame(ax)
         fig.text((gx + g / 2) / WF, (gy - 0.05) / HF,
-                 "%s: %s" % (name, cap), ha="center", va="top")
+                 "%s\n%s" % (name, cap), ha="center", va="top",
+                 linespacing=1.15)
     # (user, 2026-12-06) no box around (a)
 
     # a short arrow from the map's lower edge, under each pixel, to the top
